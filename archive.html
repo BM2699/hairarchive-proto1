@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Submission Archive</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            background: #f5f5f5;
+            min-height: 100vh;
+            padding: 20px;
+        }
+        
+        .header {
+            max-width: 1200px;
+            margin: 0 auto 40px;
+            text-align: center;
+        }
+        
+        h1 {
+            color: #333;
+            font-size: 36px;
+            margin-bottom: 10px;
+        }
+        
+        .subtitle {
+            color: #666;
+            margin-bottom: 20px;
+        }
+        
+        .nav-link {
+            display: inline-block;
+            padding: 10px 20px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            text-decoration: none;
+            border-radius: 8px;
+            transition: transform 0.2s;
+        }
+        
+        .nav-link:hover {
+            transform: translateY(-2px);
+        }
+        
+        .loading {
+            text-align: center;
+            padding: 60px;
+            color: #666;
+        }
+        
+        .spinner {
+            display: inline-block;
+            width: 40px;
+            height: 40px;
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #667eea;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin-bottom: 20px;
+        }
+        
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        
+        .gallery {
+            max-width: 1200px;
+            margin: 0 auto;
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+            gap: 30px;
+        }
+        
+        .card {
+            background: white;
+            border-radius: 12px;
+            overflow: hidden;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            transition: transform 0.3s, box-shadow 0.3s;
+        }
+        
+        .card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 12px 24px rgba(0,0,0,0.15);
+        }
+        
+        .card-image {
+            width: 100%;
+            height: 250px;
+            object-fit: cover;
+            background: #f0f0f0;
+        }
+        
+        .card-content {
+            padding: 20px;
+        }
+        
+        .card-title {
+            font-size: 20px;
+            font-weight: 600;
+            color: #333;
+            margin-bottom: 10px;
+        }
+        
+        .card-description {
+            font-size: 14px;
+            color: #666;
+            line-height: 1.6;
+            margin-bottom: 15px;
+        }
+        
+        .card-date {
+            font-size: 12px;
+            color: #999;
+        }
+        
+        .empty {
+            text-align: center;
+            padding: 60px;
+        }
+        
+        .empty-icon {
+            font-size: 64px;
+            margin-bottom: 20px;
+            opacity: 0.3;
+        }
+        
+        .error {
+            max-width: 600px;
+            margin: 60px auto;
+            background: #f8d7da;
+            color: #721c24;
+            padding: 20px;
+            border-radius: 8px;
+            text-align: center;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>Submission Archive</h1>
+        <p class="subtitle">Browse all submissions</p>
+        <a href="index.html" class="nav-link">← Submit New Work</a>
+    </div>
+    
+    <div id="loading" class="loading">
+        <div class="spinner"></div>
+        <p>Loading submissions...</p>
+    </div>
+    
+    <div id="empty" class="empty" style="display: none;">
+        <div class="empty-icon">📭</div>
+        <p>No submissions yet</p>
+        <br>
+        <a href="index.html" class="nav-link">Be the first to submit!</a>
+    </div>
+    
+    <div id="error" class="error" style="display: none;"></div>
+    <div id="gallery" class="gallery"></div>
+
+    <!-- Load Supabase SDK -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    
+    <!-- Load Supabase configuration -->
+    <script src="supabase-config.js"></script>
+
+    <script>
+        async function loadSubmissions() {
+            const loading = document.getElementById('loading');
+            const empty = document.getElementById('empty');
+            const error = document.getElementById('error');
+            const gallery = document.getElementById('gallery');
+            
+            try {
+                console.log('Fetching submissions...');
+                
+                // Fetch all submissions from Supabase, ordered by newest first
+                const { data, error: fetchError } = await supabase
+                    .from('submissions')
+                    .select('*')
+                    .order('created_at', { ascending: false });
+                
+                if (fetchError) {
+                    throw fetchError;
+                }
+                
+                console.log(`Found ${data.length} submissions`);
+                loading.style.display = 'none';
+                
+                if (data.length === 0) {
+                    empty.style.display = 'block';
+                    return;
+                }
+                
+                // Display each submission
+                data.forEach(submission => {
+                    const card = createCard(submission);
+                    gallery.appendChild(card);
+                });
+                
+            } catch (err) {
+                console.error('Error loading submissions:', err);
+                loading.style.display = 'none';
+                error.textContent = `Error: ${err.message}`;
+                error.style.display = 'block';
+            }
+        }
+
+        function createCard(submission) {
+            const card = document.createElement('div');
+            card.className = 'card';
+            
+            const img = document.createElement('img');
+            img.src = submission.image_url;
+            img.alt = submission.title;
+            img.className = 'card-image';
+            
+            const content = document.createElement('div');
+            content.className = 'card-content';
+            
+            const title = document.createElement('h2');
+            title.className = 'card-title';
+            title.textContent = submission.title;
+            
+            const description = document.createElement('p');
+            description.className = 'card-description';
+            description.textContent = submission.description || 'No description';
+            
+            const date = document.createElement('div');
+            date.className = 'card-date';
+            const d = new Date(submission.created_at);
+            date.textContent = d.toLocaleDateString('en-US', {
+                year: 'numeric',
+                month: 'long',
+                day: 'numeric'
+            });
+            
+            content.appendChild(title);
+            content.appendChild(description);
+            content.appendChild(date);
+            card.appendChild(img);
+            card.appendChild(content);
+            
+            return card;
+        }
+
+        // Load submissions when page loads
+        loadSubmissions();
+    </script>
+</body>
+</html>
